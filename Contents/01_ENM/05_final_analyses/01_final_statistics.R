@@ -7,11 +7,11 @@
 # area (M) and geographic projection area (G).
 # =====================================================
 
-library(kuenm)
+rm(list = ls())
 
 library(kuenm)
+library(kuenm)
 library(terra)
-library(stars)
 library(stringr)
 library(tidyverse)
 
@@ -41,5 +41,5 @@ chilensis_g <- terra::rast("./Contents/01_ENM/04_model_building/final_model_stat
 cont <- terra::mosaic(chilensis_m, chilensis_g, fun="mean")
 plot(cont)
 
-writeRaster(cont, "./Contents/01_ENM/04_model_building/final_model_stats/Statistics_E/continuous_mosaic.tif")
+writeRaster(cont, "./Contents/01_ENM/04_model_building/final_models_rasters/Continuous_mosaic.tif")
 

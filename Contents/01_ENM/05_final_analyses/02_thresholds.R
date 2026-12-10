@@ -1,173 +1,177 @@
-
 # =====================================================
-# Final statistics
+# Binary ecological niche models
 # =====================================================
 
-library(kuenm)
+rm(list = ls())
+
 library(terra)
-library(stars)
-library(stringr)
 library(tidyverse)
 
-sp_name <- "C_chilensis"
-fmod_dir <- "./Contents/01_ENM/04_model_building/final_models_with_proj"
-format <- "asc"
-project <- TRUE
-stats <- c("mean", "sd")
-rep <- TRUE
-scenarios <- list.dirs("/Contents/01_ENM/04_model_building/G/set_1", 
-                       full.names = FALSE, recursive = FALSE)
-ext_type <- "E"
-out_dir <- "./Contents/01_ENM/04_model_building/final_model_stats"
 
-kuenm_modstats(sp.name = sp_name, fmod.dir = fmod_dir, format = format, project = project, 
-               statistics = stats, replicated = rep, proj.scenarios = scenarios, 
-               ext.type = ext_type, out.dir = out_dir)
+# =====================================================
+# Input data
+# =====================================================
+
+model_dir <- "./Contents/01_ENM/04_model_building"
+out_dir <- file.path(model_dir, "final_models_rasters")
+
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+selected <- read_csv(
+  file.path(model_dir, "best_models/selected_models.csv"),
+  show_col_types = FALSE
+)
+
+paths <- file.path(
+  model_dir,
+  "final_models_with_proj",
+  paste0(selected$Model, "_E"),
+  "maxentResults.csv"
+)
+
+# Mean continuous suitability model (calibration area)
+
+cont_cal <- terra::rast(
+  file.path(model_dir,
+            "final_model_stats/Statistics_E/calibration_mean.tif"))
+
+# Final continuous suitability mosaic
+
+cont <- terra::rast(
+  file.path(out_dir, "Continuous_mosaic.tif"))
 
 
 # =====================================================
-# Modelo final continuo
+# Maximum training sensitivity plus specificity (MSS)
 # =====================================================
 
-chilensis_m <- terra::rast("./Contents/01_ENM/04_model_building/final_model_stats/Statistics_E/calibration_mean.tif")
-chilensis_g <- terra::rast("./Contents/01_ENM/04_model_building/final_model_stats/Statistics_E/Current_mean.tif")
-class(chilensis_g)
-
-continuo <- terra::mosaic(chilensis_m, chilensis_g, fun="mean")
-plot(continuo)
-
-writeRaster(continuo, "./Contents/01_ENM/04_model_building/final_models_rasters/continuo.tif")
-
-
-# =====================================================
-# Modelo final binario
-# =====================================================
-
-selected <- read_csv("./Contents/01_ENM/04_model_building/best_models/selected_models.csv")
-selected_grid <- expand_grid(mod = selected$Model, mn = 0:9)
-
-
-paths <- str_c("./Contents/01_ENM/04_model_building/final_models_with_proj/", selected$Model, 
-               "_E/maxentResults.csv")
-
-
-# =====================================================
-# Maximum training sensitivity plus specificity Cloglog 
-# threshold
-# =====================================================
-
-get.thresholds <- function(x){
-  th <- read_csv(x) %>%
-    pull("Maximum training sensitivity plus specificity Cloglog threshold")
-  th <- th[1:10]
-  return(th)
+get_threshold <- function(paths, column, n_reps = 10) {
+  
+  values <- map(paths, function(x) {
+    
+    results <- read_csv(x, show_col_types = FALSE)
+    
+    stopifnot(nrow(results) >= n_reps)
+    stopifnot(column %in% names(results))
+    
+    results[[column]][seq_len(n_reps)]
+    
+  }) %>%
+    unlist()
+  
+  stopifnot(length(values) > 0)
+  stopifnot(all(is.finite(values)))
+  
+  mean(values)
 }
 
-th <- map(paths, get.thresholds) %>%
-  unlist() %>%
-  mean()
-
-mean1.th <- read_stars("./Contents/01_ENM/04_model_building/final_models_with_proj/M_0.1_F_lqp_set_1_E/C_chilensis_avg.asc") %>%
-  set_names("z") %>%
-  mutate(z = case_when( z >= th ~ 1,
-                        z < th ~ 0)) %>%
-  write_stars("./Contents/01_ENM/04_model_building/final_models_rasters/cal_area_mean_thresh_MSS.tif")
-
-mean2.th <- read_stars("./Contents/01_ENM/04_model_building/final_models_with_proj/M_0.1_F_lqp_set_1_E/C_chilensis_Current_avg.asc") %>%
-  set_names("z") %>%
-  mutate(z = case_when( z >= th ~ 1,
-                        z < th ~ 0)) %>%
-  write_stars("./Contents/01_ENM/04_model_building/final_models_rasters/proj_area_mean_thresh_MSS.tif")
+th_MSS <- get_threshold(
+  paths,
+  "Maximum training sensitivity plus specificity Cloglog threshold")
 
 
 # =====================================================
-# 10 percentile training presence Cloglog threshold 
+# Suitability at spatially thinned occurrence locations
 # =====================================================
 
-get.thresholds <- function(x){
-  th <- read_csv(x) %>%
-    pull("10 percentile training presence Cloglog threshold")
-  th <- th[1:10]
-  return(th)
+occ <- read_csv(
+  "./Contents/01_ENM/02_occurrence_data/occ_joint_thinned.csv",
+  show_col_types = FALSE
+)
+
+# Occurrence coordinates (longitude and latitude)
+
+coords <- as.matrix(occ[, 2:3])
+
+# Extract suitability values from the calibration model
+
+o_suit <- terra::extract(cont_cal, coords)[, 1]
+
+stopifnot(length(o_suit) > 0)
+stopifnot(all(is.finite(o_suit)))
+
+
+# =====================================================
+# Occurrence-based omission thresholds
+# =====================================================
+
+get_omission_threshold <- function(values, omission_rate) {
+  
+  values <- sort(values)
+  
+  values[floor(length(values) * omission_rate) + 1]
+  
 }
 
-th <- map(paths, get.thresholds) %>%
-  unlist() %>%
-  mean()
+# 5% omission threshold
 
-mean1.th <- read_stars("./Contents/01_ENM/04_model_building/final_models_with_proj/M_0.1_F_lqp_set_1_E/C_chilensis_avg.asc") %>%
-  set_names("z") %>%
-  mutate(z = case_when( z >= th ~ 1,
-                        z < th ~ 0)) %>%
-  write_stars("./Contents/01_ENM/04_model_building/final_models_rasters/cal_area_mean_thresh_10perc.tif")
+th_5perc <- get_omission_threshold(o_suit, 0.05)
 
-mean2.th <- read_stars("./Contents/01_ENM/04_model_building/final_models_with_proj/M_0.1_F_lqp_set_1_E/C_chilensis_Current_avg.asc") %>%
-  set_names("z") %>%
-  mutate(z = case_when( z >= th ~ 1,
-                        z < th ~ 0)) %>%
-  write_stars("./Contents/01_ENM/04_model_building/final_models_rasters/proj_area_mean_thresh_10perc.tif")
+# 10% omission threshold
 
-
-# Mosaic building
-
-chilensis_m <- terra::rast("./Contents/01_ENM/04_model_building/final_models_rasters/cal_area_mean_thresh_10perc.tif")
-chilensis_g <- terra::rast("./Contents/01_ENM/04_model_building/final_models_rasters/proj_area_mean_thresh_10perc.tif")
-
-mosaico <- terra::mosaic(chilensis_m, chilensis_g, fun="mean")
-plot(mosaico)
-
-writeRaster(mosaico, "./Contents/01_ENM/04_model_building/final_models_rasters/binario_thresh_10perc.tif", overwrite=TRUE)
+th_10perc <- get_omission_threshold(o_suit, 0.10)
 
 
 # =====================================================
-# Cummulative 5% threshold
+# Threshold summary
 # =====================================================
 
-# Notes. "occ" is a matrix with lon/lat. 
-# "cont" is the continuous niche model (mean)
-# in the calibration area
-# "threshold" is the valor that indicates which percentage
-# error is deemed acceptable for the model
+thresholds <- tibble(
+  method = c("MSS", "5perc", "10perc"),
+  threshold = c(th_MSS, th_5perc, th_10perc),
+  observed_omission_pct = map_dbl(
+    threshold,
+    ~ mean(o_suit < .x) * 100
+  )
+)
 
-cont <- raster("./Contents/01_ENM/04_model_building/final_model_stats/Statistics_E/calibration_mean.tif")
-occ <- read.csv("./Contents/01_ENM/02_occurrence_data/occ_joint.csv")
-occ <- occ[, -1]
+print(thresholds)
 
-o_suit <- raster::extract(cont, occ)
-o_suit_sort <- sort(o_suit)
-head(o_suit_sort)
-length(o_suit_sort)
-
-length(occ[, 1])
-length(occ[, 1])*5
-length(occ[, 1])*5/100
-(length(occ[, 1])*5/100)+1
-ceiling(length(occ[, 1])*5/100)+1
-
-th5 <- o_suit_sort[ceiling(length(occ[, 1]) * 5 / 100) + 1]
-
-mean.th5.cal <- read_stars("./Contents/01_ENM/04_model_building/final_model_stats/Statistics_E/calibration_mean.tif") %>%
-  set_names("z") %>%
-  mutate(z = case_when( z >= th5 ~ 1,
-                        z < th5 ~ 0)) %>%
-  write_stars("./Contents/01_ENM/04_model_building/final_models_rasters/cal_area_mean_thresh_5%.tif")
-
-mean.th5.proj <- read_stars("./Contents/01_ENM/04_model_building/final_model_stats/Statistics_E/Current_mean.tif") %>%
-  set_names("z") %>%
-  mutate(z = case_when( z >= th5 ~ 1,
-                        z < th5 ~ 0)) %>%
-  write_stars("./Contents/01_ENM/04_model_building/final_models_rasters/proj_area_mean_thresh_5%.tif")
-
-# Mosaic buillding
-
-rm(list=ls(all=TRUE))
+write_csv(
+  thresholds,
+  file.path(out_dir, "thresholds.csv")
+)
 
 
-cal <- raster("./Contents/01_ENM/04_model_building/final_models_rasters/cal_area_mean_thresh_5%.tif") 
-proj <- raster("./Contents/01_ENM/04_model_building/final_models_rasters/proj_area_mean_thresh_5%.tif")
+# =====================================================
+# Generate binary suitability models
+# =====================================================
 
-m <- mosaic(cal, proj, fun = "mean")
-plot(m)
+for (i in seq_len(nrow(thresholds))) {
+  
+  binary <- terra::ifel(
+    cont >= thresholds$threshold[i], 1, 0
+  )
+  
+  terra::writeRaster(
+    binary,
+    filename = file.path(
+      out_dir,
+      paste0("binary_thresh_", thresholds$method[i], ".tif")
+    ),
+    datatype = "INT1U",
+    overwrite = TRUE
+  )
+  
+}
 
-writeRaster(m, filename = "./Contents/01_ENM/04_model_building/final_models_rasters/binario_thresh_5%", 
-            format = "ascii", overwrite = TRUE)
+
+# =====================================================
+# Validate binary suitability models
+# =====================================================
+
+for (method in thresholds$method) {
+  
+  r <- terra::rast(
+    file.path(out_dir,
+              paste0("binary_thresh_", method, ".tif"))
+  )
+  
+  frequencies <- terra::freq(r)
+  
+  stopifnot(all(frequencies$value %in% c(0, 1)))
+  
+  print(method)
+  print(frequencies)
+  
+}
