@@ -1,57 +1,75 @@
 
-# ANÁLISIS MOP
+# =========================================================
+# MOP analysis for extrapolation risk
+# =========================================================
 
-# Reducir las resolucion de las variables ####
+# Reduce spatial resolution of environmental variables
 
-# M
+# Calibration area (M)
+
+rm(list = ls(all = TRUE))
+
+library(terra)
+
+input_dir <- "./Contents/01_ENM/04_model_building/M/set_1"
+output_dir <- "./Contents/01_ENM/04_model_building/MOP/M"
+
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+files_M <- list.files(
+  path = input_dir,
+  pattern = "\\.asc$",
+  full.names = TRUE); files_M
+
+for (f in files_M) {
+  r <- terra::rast(f)
+  x <- terra::aggregate(r, fact = 5, fun = mean, na.rm = TRUE)
+  
+  terra::writeRaster(x,
+    filename = file.path(output_dir, basename(f)),
+    filetype = "AAIGrid",
+    overwrite = TRUE)
+}
+
+# Projection area (G)
 
 rm(list=ls(all=TRUE))
 
-library(raster)
+input_dir <- "./Contents/01_ENM/04_model_building/G/Set_1/Current"
+output_dir <- "./Contents/01_ENM/04_model_building/MOP/G"
 
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
-files_M <- list.files(path = "./Contents/01_ENM/04_model_building/M/set_1", 
-                      pattern = ".asc$", full.names = TRUE)
+files_G <- list.files(
+  path = input_dir,
+  pattern = "\\.asc$",
+  full.names = TRUE); files_G
 
-for(i in 1:length(files_M)) {
-  r <- raster(files_M[i])
-  x <- raster::aggregate(r, fact=5, fun=mean)
-  writeRaster(x, filename = paste(getwd(), "/Contents/01_ENM/04_model_building/M/set_1", 
-                                  basename(files_M[i]), sep = ''), format = "ascii",
-              overwrite = TRUE)
+for (f in files_G) {
+  r <- terra::rast(f)
+  x <- terra::aggregate(r, fact = 5, fun = mean, na.rm = TRUE)
+  
+  terra::writeRaster(x,
+                     filename = file.path(output_dir, basename(f)),
+                     filetype = "AAIGrid",
+                     overwrite = TRUE)
 }
 
-# G
 
-rm(list=ls(all=TRUE))
-
-files_G <- list.files(path = "./Contents/01_ENM/04_model_building/G/set_1/Current", 
-                      pattern = ".asc$", full.names = TRUE)
-
-for(i in 1:length(files_G)) {
-  r <- raster(files_G[i])
-  x <- raster::aggregate(r, fact=5, fun=mean)
-  writeRaster(x, filename = paste(getwd(), "/Contents/01_ENM/04_model_building/G/set_1/Current", 
-                                  basename(files_G[i]), sep = ''), format = "ascii",
-              overwrite = TRUE)
-}
-
-# MOP ####
+# =========================================================
+# MOP
+# =========================================================
 
 rm(list=ls(all=TRUE))
 
 library(kuenm)
 
-
-rasters_m <- list.files("./Contents/01_ENM/04_model_building/M/set_1/", pattern = "\\.asc$",
+rasters_m <- list.files("./Contents/01_ENM/04_model_building/MOP/M/", pattern = "\\.asc$",
                         full.names = TRUE)
+mvars <- raster::stack(rasters_m)
 
-mvars <- raster::stack(rasters_m)  # kuenm_mop no acepta objetos SpatRaster de terra
-
-rasters_g <- list.files("./Contents/01_ENM/04_model_building/G/set_1/Current", pattern = "\\.asc$",
+rasters_g <- list.files("./Contents/01_ENM/04_model_building/MOP/G/", pattern = "\\.asc$",
                         full.names = TRUE)
-
-
 gvars <- raster::stack(rasters_g)
 
 resultado_mop <- kuenm_mop(M.variables = mvars, G.stack = gvars, percent = 10, 
@@ -59,5 +77,10 @@ resultado_mop <- kuenm_mop(M.variables = mvars, G.stack = gvars, percent = 10,
 
 raster::plot(resultado_mop)
 
-writeRaster(resultado_mop, "./Contents/01_ENM/04_model_building/MOP_analysis.asc", format = "ascii", 
-            overwrite = TRUE)
+raster::writeRaster(
+  resultado_mop,
+  filename = "./Contents/01_ENM/04_model_building/MOP/MOP_analysis.asc",
+  format = "ascii",
+  overwrite = TRUE)
+
+
