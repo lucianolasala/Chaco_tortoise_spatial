@@ -1,53 +1,49 @@
 
 # =====================================================
-# Clasificacion MaxEnt - Fisher-Jenks
-# Sin muestreo: todos los pixeles validos
-# Chelonoidis chilensis
+# Classification MaxEnt - Fisher-Jenks
 # =====================================================
+
+rm(list=ls())
 
 library(terra)
 library(classInt)
 
-rm(list=ls())
-
-# 1. Configuracion
-archivo <- "./Contents/01_ENM/04_model_building/Final_model_stats/Statistics_E/calibration_mean.tif"
+# 1. Configuration
+m <- "./Contents/01_ENM/04_model_building/Final_model_stats/Statistics_E/calibration_mean.tif"
 
 # 2. Cargar raster continuo
-r <- rast(archivo)
 
+r <- rast(m)
 stopifnot(nlyr(r) == 1)
 
-# IMPORTANTE:
-# El raster debe estar recortado y enmascarado a M.
+# Raster must be clipped and masked to calibration area
 
-# 3. Extraer TODOS los valores validos
-valores <- values(r, mat = FALSE)
-valores <- valores[is.finite(valores)]
+# Extract all valid value
+vals <- values(r, mat = FALSE)
+vals <- vals[is.finite(vals)]
 
-cat("Pixeles validos:", length(valores), "\n")
-cat("Valores unicos:", length(unique(valores)), "\n")
+cat("Valid pixels:", length(vals), "\n")
+cat("Unique values:", length(unique(vals)), "\n")
 
-dim(r)
-ncell(r)
+dim(r); ncell(r)
 
 #-------------------------------------------------------------------------------
-# Muestra aleatoria del 5%
+# Random sampling 5%
 #-------------------------------------------------------------------------------
 
 set.seed(123)
 
-n5 <- round(length(valores) * 0.05)
+n5 <- round(length(vals) * 0.05)
 
-muestra5 <- sample(
-  valores,
+samples5 <- sample(
+  vals,
   size = n5,
   replace = FALSE)
 
 # Fisher-Jenks 5%
-tiempo5 <- system.time({
+time5 <- system.time({
   jenks5 <- classIntervals(
-    muestra5,
+    samples5,
     n = 3,
     style = "fisher",
     largeN = Inf,
@@ -55,31 +51,28 @@ tiempo5 <- system.time({
   
 })
 
-print(tiempo5)
+print(time5)
 print(jenks5$brks)
 
 
 #-------------------------------------------------------------------------------
-# Muestra aleatoria del 10%
+# Random sample 10%
 #-------------------------------------------------------------------------------
 
 set.seed(123)
 
-n10 <- round(length(valores) * 0.10)
+n10 <- round(length(vals) * 0.10)
 
-muestra10 <- sample(
-  valores,
+sample10 <- sample(
+  vals,
   size = n10,
   replace = FALSE)
 
-cat("Pixeles validos:", length(valores), "\n")
-cat("Pixeles muestreados:", length(muestra10), "\n")
-
 # Fisher-Jenks 10%
-tiempo10 <- system.time({
+time10 <- system.time({
   
   jenks10 <- classIntervals(
-    muestra10,
+    sample10,
     n = 3,
     style = "fisher",
     largeN = Inf,
@@ -87,28 +80,28 @@ tiempo10 <- system.time({
   
 })
 
-print(tiempo10)
+print(time10)
 print(jenks10$brks)
+
 
 #-------------------------------------------------------------------------------
 # Muestra aleatoria del 20%
 #-------------------------------------------------------------------------------
 
-set.seed(456)
+set.seed(123)
 
-n20 <- round(length(valores) * 0.20)
+n20 <- round(length(vals) * 0.20)
 
-muestra20 <- sample(
-  valores,
+sample20 <- sample(
+  vals,
   size = n20,
   replace = FALSE)
 
-
 # Fisher-Jenks 20%
 
-tiempo20 <- system.time({
+time20 <- system.time({
   jenks20 <- classIntervals(
-    muestra20,
+    sample20,
     n = 3,
     style = "fisher",
     largeN = Inf,
@@ -116,46 +109,52 @@ tiempo20 <- system.time({
   
 })
 
-print(tiempo20)
+print(time20)
 print(jenks20$brks)
 
 
 #-----------------------------------------------
-# Clasificacion final usando 20% de los pixeles
+# Final classification using 20% of the pixels 
 #-----------------------------------------------
 
 # Cortes del analisis del 20 %
 c1 <- jenks20$brks[2]
 c2 <- jenks20$brks[3]
 
-# Matriz de reclasificacion
-matriz <- matrix(
-  c(
-    -Inf, c1, 1,
-    c1, c2, 2,
-    c2, Inf, 3
-  ),
-  ncol = 3,
-  byrow = TRUE
-)
+# Reclassification matrix
 
-# Clasificar raster completo
-r_clases <- classify(
-  r,
-  matriz,
-  right = FALSE
-)
+mat <- matrix(
+  c(-Inf, c1, 1,
+    c1, c2, 2,
+    c2, Inf, 3),
+    ncol = 3,
+    byrow = TRUE)
+
+# Classify complete raster
+
+r_clases <- classify(r, mat, right = FALSE)
 
 # Etiquetar categorias
-levels(r_clases) <- data.frame(
+levels(r_classes) <- data.frame(
   value = 1:3,
-  Idoneidad = c("Baja", "Media", "Alta")
-)
+  Idoneidad = c("Low", "Intermediate", "High"))
 
-# Visualizar
-plot(r_clases)
+plot(r_classes)
 
-# Superficie por categoria (km2)
+class(r_classes)
+
+# Save raster
+
+writeRaster(r_classes, "./Contents/01_ENM/04_model_building/jenks_model/Jenks_model_M.tif",
+            overwrite = TRUE,
+            datatype = "INT1U",
+            gdal = c("COMPRESS=LZW"))
+
+
+# =====================================================
+# Area estimation for each category inside M (km2)
+# =====================================================
+
 superficies <- zonal(
   cellSize(r_clases, unit = "km"),
   r_clases,
@@ -164,33 +163,32 @@ superficies <- zonal(
 
 print(superficies)
 
+
 # =====================================================
-# ESTABILIDAD DE LA CLASIFICACION FISHER-JENKS
-# Comparacion 5%, 10% y 20%
+# Fisher-Jenks classification stability
+# Comparison between 5%, 10% and 20%
 # =====================================================
 
-# 1. Funcion para clasificar usando los cortes
+# Classify using breaks
 clasificar_jenks <- function(r, cortes) {
   
-  matriz <- matrix(
-    c(
-      -Inf, cortes[2], 1,
+  mat <- matrix(
+    c(-Inf, cortes[2], 1,
       cortes[2], cortes[3], 2,
-      cortes[3], Inf, 3
-    ),
-    ncol = 3,
-    byrow = TRUE
-  )
+      cortes[3], Inf, 3),
+      ncol = 3,
+      byrow = TRUE)
   
-  classify(r, matriz, right = FALSE)
+  classify(r, mat, right = FALSE)
 }
 
-# 2. Clasificar el raster completo con cada conjunto de cortes
+# Classify raster using each set of breaks
+
 r_5  <- clasificar_jenks(r, jenks5$brks)
 r_10 <- clasificar_jenks(r, jenks10$brks)
 r_20 <- clasificar_jenks(r, jenks20$brks)
 
-# 3. Funcion para comparar dos clasificaciones
+# Comparison
 comparar_clases <- function(r1, r2) {
   
   cambios <- global(
@@ -214,23 +212,37 @@ comparar_clases <- function(r1, r2) {
   ))
 }
 
-# 4. Comparaciones
+# Comparisons
 comparacion <- rbind(
   "5% vs 10%" = comparar_clases(r_5, r_10),
   "5% vs 20%" = comparar_clases(r_5, r_20),
-  "10% vs 20%" = comparar_clases(r_10, r_20)
-)
+  "10% vs 20%" = comparar_clases(r_10, r_20))
 
-# 5. Resultados
+# Results
 print(round(comparacion, 5))
 
-#-------------------------------------------------------------------------------
-# Exportar raster final (20%)
-#-------------------------------------------------------------------------------
 
-writeRaster(
-  r_clases,
-  "./Contents/01_ENM/04_model_building/final_models_rasters/jenks_3classes.tif",
-  overwrite = TRUE,
-  datatype = "INT1U",
-  gdal = c("COMPRESS=LZW"))
+# =====================================================
+# Jenks classification across M and G
+# =====================================================
+
+# Load continuous suitability across M + G
+
+r_cont <- rast("./Contents/01_ENM/04_model_building/final_models_rasters/Continuous_mosaic.tif")
+
+# Apply Fisher-Jenks thresholds derived from M
+
+r_classes_MG <- classify(
+  r_cont,
+  mat,
+  right = FALSE)
+
+levels(r_classes_MG) <- data.frame(ID = 1:3,
+  class = c("Low", "Intermediate", "High"))
+
+plot(r_classes_MG)
+
+writeRaster(r_classes_MG, "./Contents/01_ENM/04_model_building/jenks_model/Jenks_model_MG.tif",
+            overwrite = TRUE,
+            datatype = "INT1U",
+            gdal = c("COMPRESS=LZW"))

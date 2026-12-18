@@ -431,3 +431,74 @@ ggsave(filename = file.path("./Contents/01_ENM/06_maps/MOP.png"),
        units = "in",
        dpi = 600,
        bg = "white")
+
+
+# =========================================================
+# Jenks mapping
+# =========================================================
+
+# Load raster
+
+r_jenks <- rast(
+  "./Contents/01_ENM/04_model_building/jenks_model/Jenks_model_MG.tif")
+
+global(r_jenks, c("min", "max"), na.rm = TRUE)
+
+# Convert to categorical raster
+
+r_jenks <- as.factor(r_jenks)
+
+levels(r_jenks) <- data.frame(
+  ID = 1:3,
+  class = c("Low", "Intermediate", "High"))
+
+# Colour palette
+
+jenks_palette <- c(
+  "Low" = "#E8D5B5",
+  "Intermediate" = "#A8BC79",
+  "High" = "#3F6B25")
+
+# Mapping
+
+p_jenks <- ggplot() +
+  
+  geom_spatraster(
+    data = r_jenks,
+    maxcell = 1e6) +
+  
+  scale_fill_manual(
+    values = jenks_palette,
+    breaks = c("Low", "Intermediate", "High"),
+    name = "Environmental\nsuitability",
+    na.value = "transparent",
+    na.translate = FALSE) +
+  
+  base_map +
+  
+  # Country labels
+  
+  geom_text(
+    data = country_centroids,
+    aes(X, Y, label = country),
+    fontface = "bold",
+    size = 4.5) +
+  
+  theme(
+    legend.position = "right",
+    legend.box = "vertical",
+    legend.box.just = "left")
+
+p_jenks
+
+# Export
+
+ggsave(
+  filename = file.path(
+    "./Contents/01_ENM/06_maps/Jenks_model_MG.png"),
+  plot = p_jenks,
+  width = 8,
+  height = 10,
+  units = "in",
+  dpi = 600,
+  bg = "white")
