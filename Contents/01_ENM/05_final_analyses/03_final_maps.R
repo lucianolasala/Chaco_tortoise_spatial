@@ -12,7 +12,7 @@ library(geosphere)
 
 
 # =========================================================
-# Rasters to be mapped
+# Models mapping
 # =========================================================
 
 r_cont <- rast("./Contents/01_ENM/04_model_building/final_models_rasters/Continuous_mosaic.tif")
@@ -20,7 +20,7 @@ r_bin <- rast("./Contents/01_ENM/04_model_building/final_models_rasters/binary_t
 r_mop <- rast("./Contents/01_ENM/04_model_building/MOP/MOP_analysis.asc")
 
 # =========================================================
-# Load administrative boundaries
+# Administrative boundaries
 # =========================================================
 
 arg_adm1 <- st_read(
@@ -161,9 +161,7 @@ base_map <- list(
     size = 4),
   
   # Axis labels
-  labs(
-    x = "Longitude",
-    y = "Latitude"),
+  labs(x = "Longitude", y = "Latitude"),
   
   # Theme
   theme_grey(base_size = 14),
@@ -189,11 +187,10 @@ base_map <- list(
 # =========================================================
 
 # Check range
+
 global(r_cont, c("min", "max"), na.rm = TRUE)
 
-# ---------------------------------------------------------
 # Continuous suitability map
-# ---------------------------------------------------------
 
 mod_breaks <- seq(0, 1, by = 0.1)
 
@@ -205,15 +202,12 @@ mod_palette <- colorRampPalette(
     "#FC8D59",
     "#D53E4F"))(10)
 
+# Mapping
+
 p_cont <- ggplot() +
+geom_spatraster(data = r_cont, maxcell = 1e6) +
   
-  # Continuous environmental suitability
-  
-  geom_spatraster(
-    data = r_cont,
-    maxcell = 1e6) +
-  
-  scale_fill_stepsn(
+scale_fill_stepsn(
     colours = mod_palette,
     limits = c(0, 1),
     breaks = mod_breaks,
@@ -229,27 +223,24 @@ p_cont <- ggplot() +
       ticks = TRUE,
       frame.colour = "grey50")) +
   
-  base_map +
+base_map +
   
-  # Country labels
+# Country labels
   
-  geom_text(
+geom_text(
     data = country_centroids,
     aes(X, Y, label = country),
     fontface = "bold",
     size = 4.5) +
   
-  theme(
+theme(
     legend.position = "right",
     legend.box = "vertical",
     legend.box.just = "left")
 
 p_cont
 
-
-# ---------------------------------------------------------
 # Export
-# ---------------------------------------------------------
 
 ggsave(
   filename = file.path("./Contents/01_ENM/06_maps/Continuous_model.png"),
@@ -266,9 +257,11 @@ ggsave(
 # =========================================================
 
 # Check range
+
 global(r_bin, c("min", "max"), na.rm = TRUE)
 
 # Convert to categorical raster
+
 r_bin <- as.factor(r_bin)
 
 levels(r_bin) <- data.frame(
@@ -276,30 +269,25 @@ levels(r_bin) <- data.frame(
   class = c("Absence", "Presence"))
 
 
-# ---------------------------------------------------------
 # Mapping
-# ---------------------------------------------------------
 
 p_bin <- ggplot() +
   
   geom_spatraster(
     data = r_bin,
-    maxcell = 1e6
-  ) +
+    maxcell = 1e6) +
   
   scale_fill_manual(
     values = c(
       "Absence" = "#E8D5B5",
-      "Presence" = "#3F6B25"
-    ),
+      "Presence" = "#3F6B25"),
     name = "Potential\ndistribution",
     na.value = "transparent",
-    na.translate = FALSE
-  ) +
+    na.translate = FALSE) +
   
   base_map +
   
-  # Country labels
+# Country labels
   
   geom_text(
     data = country_centroids,
@@ -314,10 +302,7 @@ p_bin <- ggplot() +
 
 p_bin
 
-
-# ---------------------------------------------------------
 # Export
-# ---------------------------------------------------------
 
 ggsave(
   filename = file.path("./Contents/01_ENM/06_maps/Binary_model.png"),
@@ -382,7 +367,7 @@ levels(r_mop_strict) <- data.frame(
 
 p_mop <- ggplot() +
   
-  # Continuous environmental similarity
+# Continuous environmental similarity
   
   geom_spatraster(
     data = r_mop_cont,
@@ -407,9 +392,7 @@ p_mop <- ggplot() +
       barwidth = unit(0.65, "cm"),
       ticks = TRUE,
       frame.colour = "grey50",
-      order = 1
-    )
-  ) +
+      order = 1)) +
   
   # Strict extrapolation
   
@@ -434,22 +417,17 @@ p_mop <- ggplot() +
     fontface = "bold",
     size = 7) +
   
-  theme(
-    legend.position = "right",
-    legend.box = "vertical",
-    legend.box.just = "left")
+  theme(legend.position = "right",
+        legend.box = "vertical",
+        legend.box.just = "left")
 p_mop
 
-
-# ---------------------------------------------------------
 # Export
-# ---------------------------------------------------------
 
-ggsave(
-  filename = file.path("./Contents/01_ENM/06_maps/MOP.png"),
-  plot = p_mop,
-  width = 8,
-  height = 10,
-  units = "in",
-  dpi = 600,
-  bg = "white")
+ggsave(filename = file.path("./Contents/01_ENM/06_maps/MOP.png"),
+       plot = p_mop,
+       width = 8,
+       height = 10,
+       units = "in",
+       dpi = 600,
+       bg = "white")
