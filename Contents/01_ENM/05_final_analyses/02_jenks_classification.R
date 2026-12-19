@@ -132,7 +132,7 @@ mat <- matrix(
 
 # Classify complete raster
 
-r_clases <- classify(r, mat, right = FALSE)
+r_classes <- classify(r, mat, right = FALSE)
 
 # Etiquetar categorias
 levels(r_classes) <- data.frame(
@@ -140,7 +140,6 @@ levels(r_classes) <- data.frame(
   Idoneidad = c("Low", "Intermediate", "High"))
 
 plot(r_classes)
-
 class(r_classes)
 
 # Save raster
@@ -155,13 +154,15 @@ writeRaster(r_classes, "./Contents/01_ENM/04_model_building/jenks_model/Jenks_mo
 # Area estimation for each category inside M (km2)
 # =====================================================
 
-superficies <- zonal(
-  cellSize(r_clases, unit = "km"),
+areas <- zonal(
+  cellSize(r_classes, unit = "km"),
   r_clases,
   fun = "sum",
   na.rm = TRUE)
 
-print(superficies)
+print(areas)
+
+write.csv(areas, "./Contents/01_ENM/07_tables/Jenks_areas.csv")
 
 
 # =====================================================
