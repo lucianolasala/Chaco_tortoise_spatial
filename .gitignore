@@ -55,3 +55,18 @@
 /Contents/01_ENM/01_data_preparation/CHELSA_RSDS_raw/
 /Contents/01_ENM/01_data_preparation/CHELSA_variables_crop_M/
 /Contents/01_ENM/01_data_preparation/Vectors/
+
+# ==================================================
+# Final figures for GitHub
+# ==================================================
+# Keep the global PNG exclusion. Track only figures inside
+# dedicated Plots/ or plots/ directories under Contents/.
+
+!/Contents/02_Anthropization/Modelado_Antropizacion/Plots/**/*.png
+
+# PDF and other image formats remain subject to the original rules.
+
+# ==================================================
+# Temporary anthropization processing files
+# ==================================================
+/Contents/02_Anthropization/Modelado_Antropizacion/MapBiomas_processing_tmp/
