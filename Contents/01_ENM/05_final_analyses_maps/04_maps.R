@@ -24,15 +24,15 @@ r_mop <- rast("./Contents/01_ENM/04_model_building/MOP/MOP_analysis.asc")
 # =========================================================
 
 arg_adm1 <- st_read(
-  file.path("./Contents/08_Vectors/ARG_adm/ARG_adm1.shp"),
+  file.path("./Contents/06_Vectors/ARG_adm/ARG_adm1.shp"),
   quiet = TRUE)
 
 bol_adm1 <- st_read(
-  file.path("./Contents/08_Vectors/BOL_adm/BOL_adm1.shp"),
+  file.path("./Contents/06_Vectors/BOL_adm/BOL_adm1.shp"),
   quiet = TRUE)
 
 pry_adm1 <- st_read(
-  file.path("./Contents/08_Vectors/PRY_adm/PRY_adm1.shp"),
+  file.path("./Contents/06_Vectors/PRY_adm/PRY_adm1.shp"),
   quiet = TRUE)
 
 provincial_limits <- rbind(
@@ -110,6 +110,7 @@ scale_height <- 0.40
 
 # Label position
 label_y <- scale_y - 0.65
+
 
 # =========================================================
 # Common map elements
@@ -502,3 +503,5 @@ ggsave(
   units = "in",
   dpi = 600,
   bg = "white")
+
+

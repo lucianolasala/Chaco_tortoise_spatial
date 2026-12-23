@@ -1,6 +1,6 @@
 
 # =====================================================
-# Classification MaxEnt - Fisher-Jenks
+# Classification MaxEnt - Fisher-Jenks in M
 # =====================================================
 
 rm(list=ls())
@@ -9,6 +9,7 @@ library(terra)
 library(classInt)
 
 # 1. Configuration
+
 m <- "./Contents/01_ENM/04_model_building/Final_model_stats/Statistics_E/calibration_mean.tif"
 
 # 2. Cargar raster continuo
@@ -17,8 +18,8 @@ r <- rast(m)
 stopifnot(nlyr(r) == 1)
 
 # Raster must be clipped and masked to calibration area
-
 # Extract all valid value
+
 vals <- values(r, mat = FALSE)
 vals <- vals[is.finite(vals)]
 
@@ -135,16 +136,16 @@ mat <- matrix(
 r_classes <- classify(r, mat, right = FALSE)
 
 # Etiquetar categorias
+
 levels(r_classes) <- data.frame(
   value = 1:3,
   Idoneidad = c("Low", "Intermediate", "High"))
 
 plot(r_classes)
-class(r_classes)
 
 # Save raster
 
-writeRaster(r_classes, "./Contents/01_ENM/04_model_building/jenks_model/Jenks_model_M.tif",
+writeRaster(r_classes, "./Contents/01_ENM/04_model_building/final_models_rasters/Jenks_model_M.tif",
             overwrite = TRUE,
             datatype = "INT1U",
             gdal = c("COMPRESS=LZW"))
@@ -156,7 +157,7 @@ writeRaster(r_classes, "./Contents/01_ENM/04_model_building/jenks_model/Jenks_mo
 
 areas <- zonal(
   cellSize(r_classes, unit = "km"),
-  r_clases,
+  r_classes,
   fun = "sum",
   na.rm = TRUE)
 
@@ -167,7 +168,7 @@ write.csv(areas, "./Contents/01_ENM/07_tables/Jenks_areas.csv")
 
 # =====================================================
 # Fisher-Jenks classification stability
-# Comparison between 5%, 10% and 20%
+# Comparison between 5%, 10% and 20% inside M
 # =====================================================
 
 # Classify using breaks
@@ -243,7 +244,7 @@ levels(r_classes_MG) <- data.frame(ID = 1:3,
 
 plot(r_classes_MG)
 
-writeRaster(r_classes_MG, "./Contents/01_ENM/04_model_building/jenks_model/Jenks_model_MG.tif",
+writeRaster(r_classes_MG, "./Contents/01_ENM/04_model_building/final_models_rasters/Jenks_model_MG.tif",
             overwrite = TRUE,
             datatype = "INT1U",
             gdal = c("COMPRESS=LZW"))
